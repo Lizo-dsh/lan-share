@@ -10,6 +10,7 @@ import argparse
 import html
 import os
 import posixpath
+import socket
 import sys
 import time
 import urllib.parse
@@ -17,6 +18,26 @@ from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 CHUNK = 1024 * 256
+
+
+def local_ipv4_addresses():
+    """This host's IPv4 addresses, for the console banner only (never written to files)."""
+    ips = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ips.add(info[4][0])
+    except OSError:
+        pass
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect(("192.0.2.1", 9))
+            ips.add(s.getsockname()[0])
+        finally:
+            s.close()
+    except OSError:
+        pass
+    return sorted(ips)
 
 
 def parse_range(header, size):
@@ -200,6 +221,10 @@ def main():
     httpd = ThreadingHTTPServer((a.bind, a.port), Handler)
     httpd.daemon_threads = True
     print("lan-share listening on %s:%d  root=%s" % (a.bind, a.port, root))
+    print("reachable at:")
+    print("  http://127.0.0.1:%d/" % a.port)
+    for ip in local_ipv4_addresses():
+        print("  http://%s:%d/" % (ip, a.port))
     print("log: %s" % Handler.log_path)
     print("close this window or press Ctrl+C to stop.")
     sys.stdout.flush()
